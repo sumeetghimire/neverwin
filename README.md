@@ -11,6 +11,8 @@ them in a falling-blocks game they can never finish.
    small puzzle. That machine has a lock too, and so on forever.
 5. If they give up and try another page, they get the game there as well.
 
+![neverwin catching an attacker and locking them in the game](neverwin-demo.gif)
+
 **It adapts.** Someone who stops playing for four requests gets a different lure:
 a fake database to explore, or a tool that seems to have a command-injection bug.
 All of them lead to the same endless chain of machines. Nothing they type is ever
