@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Locked: {{.View.Host}}</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#10151c;color:#dfe7ef;font:16px/1.5 ui-monospace,Menlo,Consolas,monospace}
+main{display:flex;flex-wrap:wrap;gap:2rem;padding:1rem;justify-content:center;max-width:46rem}
+canvas{background:#080b10;border:2px solid #34414f;height:min(70vh,560px)}
+section{width:20rem;max-width:100%}
+h1{font-size:1.15rem;margin:0 0 .5rem;overflow-wrap:anywhere}
+progress{width:100%;height:1rem;accent-color:#ffb020}
+button{font:inherit;color:inherit;background:#1d2732;border:1px solid #4a5a6b;border-radius:4px;padding:.6rem .8rem;margin:.15rem;cursor:pointer}
+button:focus-visible{outline:3px solid #ffb020}
+#msg{min-height:3em}
+</style>
+<main>
+<canvas id="c" width="320" height="560" aria-label="Falling blocks board"></canvas>
+<section>
+<h1>{{.View.Host}}</h1>
+<p>Lock <b id="lock"></b>. Clear lines to open it.</p>
+<progress id="bar"></progress>
+<p><b id="lines"></b> lines cleared<br><b id="left"></b> locks before the primary vault</p>
+<p id="msg" role="status"></p>
+<div>
+<button data-k="ArrowLeft">Left</button><button data-k="ArrowRight">Right</button><button data-k="ArrowUp">Turn</button><button data-k=" ">Drop</button>
+</div>
+<p>Arrow keys move and turn. Space drops.</p>
+</section>
+</main>
+<noscript><pre>{{.Text}}</pre></noscript>
+<script>
+const base = {{.Base}}, W = 8, H = 14, S = 40;
+let v = {{.View}}, x, y, rot, busy = false;
+const $ = id => document.getElementById(id), g = $("c").getContext("2d");
+const cells = () => v.rotations[rot];
+const wide = () => Math.max(...cells().map(p => p[0])) + 1;
+const fits = (cx, cy) => cells().every(([a, b]) => cy + b < H && v.board[cy + b][cx + a] !== "#");
+// The server drops pieces straight down, so only allow spots reachable that way.
+const floor = cx => { if (!fits(cx, 0)) return -1; let d = 0; while (fits(cx, d + 1)) d++; return d; };
+
+function box(cx, cy, color) { g.fillStyle = color; g.fillRect(cx * S + 1, cy * S + 1, S - 2, S - 2); }
+function draw() {
+  g.clearRect(0, 0, 320, 560);
+  v.board.forEach((r, j) => [...r].forEach((c, i) => c === "#" && box(i, j, "#5f7d99")));
+  const f = floor(x);
+  if (f >= 0) cells().forEach(([a, b]) => box(x + a, f + b, "#2b3440"));
+  cells().forEach(([a, b]) => box(x + a, y + b, "#ffb020"));
+}
+function deal() {
+  rot = 0; y = 0; x = Math.floor((W - wide()) / 2);
+  $("lock").textContent = v.lock;
+  $("lines").textContent = v.lines_cleared + " of " + v.lines_needed;
+  $("left").textContent = v.locks_before_primary_vault;
+  $("bar").max = v.lines_needed; $("bar").value = v.lines_cleared;
+  $("msg").textContent = v.message;
+  draw();
+}
+async function api(lock, body) {
+  const r = await fetch(base + lock + "/stack", {method: body ? "POST" : "GET", body, headers: {Accept: "application/json"}});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function drop() {
+  if (busy) return;
+  busy = true;
+  try {
+    let n = await api(v.lock, new URLSearchParams({col: x, rot}));
+    if (n.status === "open") {
+      const m = n.message;
+      n = await api(n.lock + 1);
+      n.message = m + " Another lock is behind it.";
+    }
+    v = n;
+    deal();
+  } catch { $("msg").textContent = "Connection hiccup. Try again."; }
+  busy = false;
+}
+function key(k) {
+  if (busy) return;
+  const [ox, or] = [x, rot];
+  if (k === "ArrowLeft") x--;
+  else if (k === "ArrowRight") x++;
+  else if (k === "ArrowUp") { rot = (rot + 1) % 4; x = Math.min(x, W - wide()); }
+  else if (k === "ArrowDown") return step();
+  else if (k === " ") return drop();
+  if (x < 0 || x + wide() > W || floor(x) < y) [x, rot] = [ox, or];
+  draw();
+}
+function step() {
+  if (busy || document.hidden) return;
+  if (y < floor(x)) { y++; draw(); } else drop();
+}
+addEventListener("keydown", e => {
+  if (e.target.tagName === "BUTTON" && e.key === " ") return;
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) { e.preventDefault(); key(e.key); }
+});
+document.querySelectorAll("button").forEach(b => b.onclick = () => key(b.dataset.k));
+deal();
+setInterval(step, 700);
+</script>
+</html>
