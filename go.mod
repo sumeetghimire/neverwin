@@ -1,3 +1,3 @@
-module github.com/YOUR-NAME/neverwin
+module github.com/sumeetghimire/neverwin
 
 go 1.22

@@ -29,7 +29,7 @@ One Go binary, no dependencies, no AI calls, no database.
 
 Go 1.22 or later:
 
-    go install github.com/YOUR-NAME/neverwin@latest
+    go install github.com/sumeetghimire/neverwin@latest
 
 ## On a server
 
@@ -85,7 +85,7 @@ Run `check` before `plant`. For an app that isn't static files, use
 GitHub Actions, after your build step:
 
 ```yaml
-- uses: YOUR-NAME/neverwin@v1
+- uses: sumeetghimire/neverwin@v1
   with:
     dir: dist
     # trap-url: https://trap.example.com   # if the trap is on another host
